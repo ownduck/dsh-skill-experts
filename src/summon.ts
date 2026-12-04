@@ -236,7 +236,7 @@ export function registerSummonTools(ctx: Context): () => void {
     description:
       'Summon one skill expert as a spawn subagent with that expert\'s Agent Preset '
       + '(persona + isolated skills) and return its answer to the parent. '
-      + 'If the user message contains a skill-expert chip or @DisplayName for this expert, '
+      + 'If the user message contains a skill-expert chip or @expert:DisplayName for this expert, '
       + 'you MUST call this immediately (once per named expert). '
       + 'If the user did not name an expert but the task clearly matches an enabled expert\'s '
       + 'description in the Skill experts catalog, call this with that expert\'s name or id. '
@@ -250,7 +250,7 @@ export function registerSummonTools(ctx: Context): () => void {
       properties: {
         expert: {
           type: 'string',
-          description: 'Expert id or exact display name from the Skill experts catalog.',
+          description: 'Expert id or exact display name from the Skill experts catalog (the `expert:` prefix from an @ mention is accepted).',
         },
         task: {
           type: 'string',
@@ -287,7 +287,7 @@ export function registerSummonTools(ctx: Context): () => void {
       if (agent.session.header.parentSession !== undefined) {
         throw new Error('skill experts cannot summon further skill experts')
       }
-      const expertKey = String(args.expert ?? '').trim()
+      const expertKey = String(args.expert ?? '').trim().replace(/^@?expert:/iu, '').trim()
       const task = String(args.task ?? '').trim()
       if (expertKey === '' || task === '') throw new Error('expert and task are required')
 
@@ -391,9 +391,11 @@ export function registerSummonTools(ctx: Context): () => void {
         'This Host provides domain skill experts (each backed by an Agent Preset with persona + skills).',
         'A session may already use one of these presets as its own agent; that is independent of @ summoning.',
         '',
-        'Composer / `@` selection inserts a native reference chip that serializes as `@DisplayName`.',
-        'Whenever the user message names an enabled expert that way, you MUST call `summon_skill_expert`',
+        'Composer / `@` selection inserts a native reference chip that serializes as `@expert:DisplayName`.',
+        'Whenever the user message carries an `@expert:...` mention, you MUST call `summon_skill_expert`',
         'once for **each** named expert before any user-facing reply to that @ mention.',
+        'The same `@Name` text without the `expert:` prefix belongs to another workspace panel (for example',
+        'a remote node) and is NOT an expert mention — never summon an expert for it.',
         'Use the remaining user text as `task`. Even a short greeting is a valid task — still summon.',
         'Do not answer the @ mention yourself first. Wait for each tool `answer`, then briefly synthesize.',
         '',

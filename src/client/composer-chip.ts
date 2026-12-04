@@ -19,17 +19,23 @@ export interface ExpertReferenceInsert {
 }
 
 /**
- * UI / clipboard chip text: `@DisplayName` + NBSP (agency `Tl`/`El`).
+ * Domain prefix carried by the model-facing text, so an expert mention cannot be
+ * confused with a remote-node mention that serializes as `@Name` too.
+ */
+export const EXPERT_TEXT_PREFIX = 'expert:'
+
+/**
+ * UI / clipboard chip text: `@expert:DisplayName` + NBSP.
  * @param name - expert display name.
  */
 export function expertClipboardText(name: string): string {
-  const cleaned = name.trim().replace(/^@+/u, '')
-  return `@${cleaned}\u00A0`
+  const cleaned = name.trim().replace(/^@+/u, '').replace(/^expert:/iu, '')
+  return `@${EXPERT_TEXT_PREFIX}${cleaned}\u00A0`
 }
 
 /**
  * Model-facing serialization for a skill-expert chip.
- * Same as clipboard (`@Name` + NBSP). Summon behavior is owned by system prompt /
+ * Same as clipboard (`@expert:Name` + NBSP). Summon behavior is owned by system prompt /
  * tool descriptions — do not inject directives into the user-visible draft text.
  * @param expert - enabled expert row.
  */
