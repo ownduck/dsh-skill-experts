@@ -226,7 +226,7 @@ export function registerComposerExperts(ctx: Context): () => void {
         clipboardText(ref) {
           const expert = findCached(ref)
           if (expert === undefined) return `${t('composer.removed')}\u00A0`
-          return expertClipboardText(expert.name)
+          return expertClipboardText(expert.name, expert.id)
         },
         async serialize(ref, signal) {
           signal.throwIfAborted()

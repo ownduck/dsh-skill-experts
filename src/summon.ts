@@ -35,6 +35,24 @@ export function renderExpertCatalogEntries(entries: readonly ExpertCatalogEntry[
 
 type ContentBlock = { readonly type: string; readonly text?: string }
 
+/**
+ * Read the lookup key out of whatever form the model passed for `expert`.
+ *
+ * Accepted spellings: `@expert:[Name][id]`, `expert:[Name][id]`, `[Name][id]`, `[Name]`,
+ * `expert:Name`, `Name`, and a bare id. The bracketed id (second bracket) wins because
+ * display names may collide; a single bracket is the display name.
+ * @param raw - raw `expert` argument.
+ * @returns id-or-name lookup key, empty when nothing usable remains.
+ */
+export function expertKeyOf(raw: string): string {
+  const text = raw.trim().replace(/^@+/u, '').replace(/^expert:/iu, '').trim()
+  const brackets = [...text.matchAll(/\[([^\]]*)\]/gu)]
+    .map(match => match[1]!.trim())
+    .filter(segment => segment !== '')
+  if (brackets.length > 0) return brackets[brackets.length - 1]!
+  return text.replace(/[[\]]/gu, '').trim()
+}
+
 type SubagentResult = {
   readonly stopReason: string
   readonly output: readonly ContentBlock[]
@@ -236,7 +254,7 @@ export function registerSummonTools(ctx: Context): () => void {
     description:
       'Summon one skill expert as a spawn subagent with that expert\'s Agent Preset '
       + '(persona + isolated skills) and return its answer to the parent. '
-      + 'If the user message contains a skill-expert chip or @expert:DisplayName for this expert, '
+      + 'If the user message contains a skill-expert chip or @expert:[DisplayName][expert-id] for this expert, '
       + 'you MUST call this immediately (once per named expert). '
       + 'If the user did not name an expert but the task clearly matches an enabled expert\'s '
       + 'description in the Skill experts catalog, call this with that expert\'s name or id. '
@@ -250,7 +268,9 @@ export function registerSummonTools(ctx: Context): () => void {
       properties: {
         expert: {
           type: 'string',
-          description: 'Expert id or exact display name from the Skill experts catalog (the `expert:` prefix from an @ mention is accepted).',
+          description: 'Expert id or exact display name from the Skill experts catalog. '
+            + 'An `@expert:[DisplayName][expert-id]` mention passes the bracketed id here when it is present '
+            + '(ids are unique, display names may collide); `@` and `expert:` prefixes are accepted.',
         },
         task: {
           type: 'string',
@@ -287,12 +307,12 @@ export function registerSummonTools(ctx: Context): () => void {
       if (agent.session.header.parentSession !== undefined) {
         throw new Error('skill experts cannot summon further skill experts')
       }
-      const expertKey = String(args.expert ?? '').trim().replace(/^@?expert:/iu, '').trim()
+      const expertKey = expertKeyOf(String(args.expert ?? ''))
       const task = String(args.task ?? '').trim()
       if (expertKey === '' || task === '') throw new Error('expert and task are required')
 
       const roster = listExperts().filter(row => row.enabled)
-      const match = roster.find(row => row.id === expertKey || row.name === expertKey)
+      const match = roster.find(row => row.id === expertKey) ?? roster.find(row => row.name === expertKey)
       if (match === undefined) {
         throw new Error(`unknown or disabled skill expert "${expertKey}"; call list_skill_experts first`)
       }
@@ -391,9 +411,13 @@ export function registerSummonTools(ctx: Context): () => void {
         'This Host provides domain skill experts (each backed by an Agent Preset with persona + skills).',
         'A session may already use one of these presets as its own agent; that is independent of @ summoning.',
         '',
-        'Composer / `@` selection inserts a native reference chip that serializes as `@expert:DisplayName`.',
+        'Composer / `@` selection inserts a native reference chip that serializes as',
+        '`@expert:[DisplayName][expert-id]` — the display name in the first bracket pair, the',
+        'stable on-disk id in the second. The id bracket is optional, so `@expert:[DisplayName]`',
+        'is also a valid mention; ids never collide, display names can.',
         'Whenever the user message carries an `@expert:...` mention, you MUST call `summon_skill_expert`',
         'once for **each** named expert before any user-facing reply to that @ mention.',
+        'Pass the second bracket (the id) as `expert` when present; otherwise pass the display name.',
         'The same `@Name` text without the `expert:` prefix belongs to another workspace panel (for example',
         'a remote node) and is NOT an expert mention — never summon an expert for it.',
         'Use the remaining user text as `task`. Even a short greeting is a valid task — still summon.',
