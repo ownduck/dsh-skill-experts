@@ -172,7 +172,10 @@ export function ComposerExpertsButton(props: ComposerExpertsButtonProps): ReactN
           }}
         >
           <ExpertsIcon size={14} />
-          <span>{t('composer.button')}</span>
+          <span className={styles.triggerLabel}>{t('composer.button')}</span>
+          <span className={styles.triggerLabelShort} aria-hidden="true">
+            {t('composer.button').trim().charAt(0)}
+          </span>
         </Button>
         <div className={styles.continue} title={t('composer.continueHint')}>
           <Switch
@@ -192,7 +195,7 @@ export function ComposerExpertsButton(props: ComposerExpertsButtonProps): ReactN
             title={t('composer.continueHint')}
             onClick={() => onContinueChange(!continueChat)}
           >
-            {t('composer.continue')}
+            <span className={styles.continueLabelText}>{t('composer.continue')}</span>
           </button>
         </div>
       </div>
